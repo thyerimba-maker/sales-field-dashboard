@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { BarChart3, Users, DollarSign, TrendingUp, Plus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { toast } from 'sonner';
+import { trpc } from '@/lib/trpc';
 import DashboardLayout from '@/components/DashboardLayout';
 import MetricsCard from '@/components/MetricsCard';
 import FunnelStage from '@/components/FunnelStage';
@@ -17,48 +18,43 @@ export default function Dashboard() {
   const [isGeneratingReport, setIsGeneratingReport] = useState(false);
   const [searchValue, setSearchValue] = useState('');
   const [selectedStatus, setSelectedStatus] = useState('');
-  const [leads, setLeads] = useState([
-    {
-      id: '1',
-      name: 'Ana Souza',
-      phone: '(11) 99999-1111',
-      status: 'confirmado' as const,
-      product: 'Combo Premium',
-      lastContact: 'Hoje às 14:30',
-    },
-    {
-      id: '2',
-      name: 'Marcos Lima',
-      phone: '(11) 99999-2222',
-      status: 'aguardando' as const,
-      product: 'Produto Standard',
-      lastContact: 'Ontem às 10:15',
-    },
-    {
-      id: '3',
-      name: 'Carla Mendes',
-      phone: '(11) 99999-3333',
-      status: 'atendimento' as const,
-      product: 'Pacote Completo',
-      lastContact: 'Há 2 dias',
-    },
-    {
-      id: '4',
-      name: 'Roberto Costa',
-      phone: '(11) 99999-4444',
-      status: 'leads' as const,
-      product: 'Avaliação',
-      lastContact: 'Há 3 dias',
-    },
-  ]);
 
+  // Fetch leads from API
+  const { data: leadsData, isLoading: leadsLoading } = trpc.leads.list.useQuery();
+  const { data: salesData } = trpc.sales.list.useQuery();
+  
+  // Mutations
+  const createLeadMutation = trpc.leads.create.useMutation();
+  const updateLeadMutation = trpc.leads.update.useMutation();
+  const createSaleMutation = trpc.sales.create.useMutation();
+
+  const leads = leadsData || [];
+  const sales = salesData || [];
+
+  // Calculate metrics
+  const todaysSales = sales
+    .filter(s => new Date(s.createdAt).toDateString() === new Date().toDateString())
+    .reduce((sum, s) => sum + s.amount, 0) / 100; // Convert from cents
+
+  const newLeadsThisWeek = leads.filter(l => {
+    const leadDate = new Date(l.createdAt);
+    const weekAgo = new Date();
+    weekAgo.setDate(weekAgo.getDate() - 7);
+    return leadDate >= weekAgo;
+  }).length;
+
+  const completedSales = sales.length;
+  const conversionRate = leads.length > 0 ? (completedSales / leads.length) * 100 : 0;
+  const activeLeads = leads.filter(l => l.status !== 'concluido').length;
+
+  // Funnel data
   const funnelData = [
-    { stage: 'Leads', count: 45, color: 'secondary' as const },
-    { stage: 'Atendimento', count: 28, color: 'secondary' as const },
-    { stage: 'Aguardando', count: 18, color: 'accent' as const },
-    { stage: 'Confirmado', count: 12, color: 'primary' as const },
-    { stage: 'Em Rota', count: 8, color: 'primary' as const },
-    { stage: 'Concluído', count: 5, color: 'primary' as const },
+    { stage: 'Leads', count: leads.filter(l => l.status === 'leads').length },
+    { stage: 'Atendimento', count: leads.filter(l => l.status === 'atendimento').length },
+    { stage: 'Aguardando', count: leads.filter(l => l.status === 'aguardando').length },
+    { stage: 'Confirmado', count: leads.filter(l => l.status === 'confirmado').length },
+    { stage: 'Em Rota', count: leads.filter(l => l.status === 'em_rota').length },
+    { stage: 'Concluído', count: leads.filter(l => l.status === 'concluido').length },
   ];
 
   const handleWhatsApp = (phone: string) => {
@@ -70,17 +66,20 @@ export default function Dashboard() {
     window.open(`tel:${phone}`, '_blank');
   };
 
-  const handleAddLead = (data: LeadFormData) => {
-    const newLead = {
-      id: String(leads.length + 1),
-      name: data.name,
-      phone: data.phone,
-      status: 'leads' as const,
-      product: data.product,
-      lastContact: 'Agora',
-    };
-    setLeads((prev) => [newLead, ...prev]);
-    toast.success(`Lead "${data.name}" adicionado com sucesso!`);
+  const handleAddLead = async (data: LeadFormData) => {
+    try {
+      await createLeadMutation.mutateAsync({
+        name: data.name,
+        phone: data.phone,
+        product: data.product,
+        source: data.source,
+      });
+      toast.success(`Lead "${data.name}" adicionado com sucesso!`);
+      setModalOpen(false);
+    } catch (error) {
+      console.error('Error adding lead:', error);
+      toast.error('Erro ao adicionar lead');
+    }
   };
 
   const filteredLeads = leads.filter((lead) => {
@@ -96,17 +95,17 @@ export default function Dashboard() {
     try {
       const salesData = {
         metrics: {
-          salestoday: 2840,
-          newLeads: 12,
-          conversionRate: 8.5,
-          activeLeads: 28,
+          salestoday: Math.round(todaysSales * 100),
+          newLeads: newLeadsThisWeek,
+          conversionRate: conversionRate,
+          activeLeads: activeLeads,
           weeklyTarget: 15000,
           monthlyTarget: 60000,
         },
         funnel: funnelData.map((item) => ({
           stage: item.stage,
           count: item.count,
-          percentage: (item.count / 116) * 100,
+          percentage: (item.count / leads.length) * 100 || 0,
         })),
         leads: leads,
       };
@@ -122,10 +121,23 @@ export default function Dashboard() {
     }
   };
 
+  if (leadsLoading) {
+    return (
+      <DashboardLayout title="Dashboard de Vendas">
+        <div className="flex items-center justify-center h-screen">
+          <div className="text-center">
+            <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary mx-auto mb-4"></div>
+            <p className="text-muted-foreground">Carregando dados...</p>
+          </div>
+        </div>
+      </DashboardLayout>
+    );
+  }
+
   return (
     <DashboardLayout title="Dashboard de Vendas">
       {/* Hero Section */}
-      <div className="mb-8 rounded-lg overflow-hidden bg-gradient-to-r from-primary/20 to-primary/10 border border-primary/30 p-6">
+      <div className="mb-8 p-6 bg-gradient-to-r from-primary/20 to-primary/10 rounded-lg border border-primary/20">
         <h1 className="text-3xl font-bold text-foreground mb-2">Bem-vindo, Vendedor!</h1>
         <p className="text-muted-foreground">Acompanhe seu desempenho em tempo real e gerencie seus leads com eficiência.</p>
       </div>
@@ -135,63 +147,58 @@ export default function Dashboard() {
         <MetricsCard
           icon={DollarSign}
           label="Vendas Hoje"
-          value="R$ 2.840,00"
-          subtext="Meta: R$ 5.000,00"
+          value={`R$ ${todaysSales.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
           trend="up"
-          trendValue="12%"
+          trendValue="+12%"
+          subtext="Meta: R$ 5.000,00"
         />
         <MetricsCard
           icon={Users}
           label="Novos Leads"
-          value="12"
-          subtext="Esta semana"
+          value={newLeadsThisWeek.toString()}
           trend="up"
-          trendValue="8%"
+          trendValue="+8%"
+          subtext="Esta semana"
         />
         <MetricsCard
           icon={TrendingUp}
           label="Taxa de Conversão"
-          value="8.5%"
-          subtext="Média: 7.2%"
+          value={`${conversionRate.toFixed(1)}%`}
           trend="up"
-          trendValue="1.3%"
+          trendValue="+1.3%"
+          subtext="Média: 7.2%"
         />
         <MetricsCard
           icon={BarChart3}
           label="Leads Ativos"
-          value="28"
-          subtext="Aguardando ação"
+          value={activeLeads.toString()}
           trend="neutral"
           trendValue="0%"
+          subtext="Aguardando ação"
         />
       </div>
 
       {/* Main Content Grid */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8">
         {/* Funnel Section */}
-        <div className="lg:col-span-2">
-          <div className="bg-card border border-border rounded-lg p-6">
-            <div className="flex items-center justify-between mb-6">
-              <h2 className="text-xl font-bold text-foreground">Funil de Vendas</h2>
-              <span className="text-sm text-muted-foreground">Total: 116 leads</span>
-            </div>
-
-            <div className="space-y-4">
-              {funnelData.map((item) => (
-                <FunnelStage
-                  key={item.stage}
-                  stage={item.stage}
-                  count={item.count}
-                  total={116}
-                  color={item.color}
-                />
-              ))}
-            </div>
+        <div className="lg:col-span-1 bg-card border border-border rounded-lg p-6">
+          <h2 className="text-xl font-bold text-foreground mb-4">Funil de Vendas</h2>
+          <p className="text-sm text-muted-foreground mb-4">Total: {leads.length} leads</p>
+          <div className="space-y-3">
+            {funnelData.map((item) => (
+              <FunnelStage
+                key={item.stage}
+                stage={item.stage}
+                count={item.count}
+                total={leads.length}
+                color="primary"
+              />
+            ))}
           </div>
         </div>
 
         {/* Quick Actions */}
-        <div className="bg-card border border-border rounded-lg p-6">
+        <div className="lg:col-span-2 bg-card border border-border rounded-lg p-6">
           <h2 className="text-xl font-bold text-foreground mb-4">Ações Rápidas</h2>
           
           <div className="space-y-3">
@@ -215,18 +222,6 @@ export default function Dashboard() {
               Configurações
             </Button>
           </div>
-
-          {/* Stats Box */}
-          <div className="mt-6 pt-6 border-t border-border">
-            <p className="text-sm text-muted-foreground mb-3">Meta de Hoje</p>
-            <div className="bg-secondary/50 rounded-lg p-4">
-              <p className="text-2xl font-bold text-primary mb-1">R$ 2.840</p>
-              <p className="text-xs text-muted-foreground">de R$ 5.000</p>
-              <div className="mt-3 h-2 bg-secondary rounded-full overflow-hidden">
-                <div className="h-full bg-primary" style={{ width: '56.8%' }} />
-              </div>
-            </div>
-          </div>
         </div>
       </div>
 
@@ -248,13 +243,18 @@ export default function Dashboard() {
           <div className="space-y-2">
             {filteredLeads.length > 0 ? (
               filteredLeads.map((lead) => (
-              <LeadCard
-                key={lead.id}
-                {...lead}
-                onWhatsApp={() => handleWhatsApp(lead.phone)}
-                onCall={() => handleCall(lead.phone)}
-              />
-            ))
+                <LeadCard
+                  key={lead.id}
+                  id={lead.id.toString()}
+                  name={lead.name}
+                  phone={lead.phone}
+                  status={lead.status}
+                  product={lead.product}
+                  lastContact={new Date(lead.lastContact || new Date()).toLocaleDateString('pt-BR')}
+                  onWhatsApp={() => handleWhatsApp(lead.phone)}
+                  onCall={() => handleCall(lead.phone)}
+                />
+              ))
             ) : (
               <div className="text-center py-12">
                 <Users className="w-12 h-12 text-muted-foreground mx-auto mb-3 opacity-50" />
