@@ -243,7 +243,7 @@ export async function getClosedLeads(userId: number) {
   return db.select().from(leads).where(
     and(
       eq(leads.userId, userId),
-      desc(leads.status)
+      gte(leads.closureDate, new Date('1970-01-01'))
     )
   ).orderBy(desc(leads.closureDate));
 }
@@ -256,7 +256,6 @@ export async function getFollowUpLeads(userId: number) {
   return db.select().from(leads).where(
     and(
       eq(leads.userId, userId),
-      desc(leads.followUpDate),
       lte(leads.followUpDate, now)
     )
   ).orderBy(desc(leads.followUpDate));
