@@ -8,9 +8,13 @@ import FunnelStage from '@/components/FunnelStage';
 import LeadCard from '@/components/LeadCard';
 import NewLeadModal, { LeadFormData } from '@/components/NewLeadModal';
 import FilterBar from '@/components/FilterBar';
+import ReportModal, { ReportConfig } from '@/components/ReportModal';
+import { generateSalesReport } from '@/lib/pdfGenerator';
 
 export default function Dashboard() {
   const [modalOpen, setModalOpen] = useState(false);
+  const [reportModalOpen, setReportModalOpen] = useState(false);
+  const [isGeneratingReport, setIsGeneratingReport] = useState(false);
   const [searchValue, setSearchValue] = useState('');
   const [selectedStatus, setSelectedStatus] = useState('');
   const [leads, setLeads] = useState([
@@ -86,6 +90,37 @@ export default function Dashboard() {
     const matchesStatus = !selectedStatus || lead.status === selectedStatus;
     return matchesSearch && matchesStatus;
   });
+
+  const handleExportReport = async (config: ReportConfig) => {
+    setIsGeneratingReport(true);
+    try {
+      const salesData = {
+        metrics: {
+          salestoday: 2840,
+          newLeads: 12,
+          conversionRate: 8.5,
+          activeLeads: 28,
+          weeklyTarget: 15000,
+          monthlyTarget: 60000,
+        },
+        funnel: funnelData.map((item) => ({
+          stage: item.stage,
+          count: item.count,
+          percentage: (item.count / 116) * 100,
+        })),
+        leads: leads,
+      };
+
+      await generateSalesReport(salesData, config);
+      toast.success('Relatório exportado com sucesso!');
+      setReportModalOpen(false);
+    } catch (error) {
+      console.error('Error generating report:', error);
+      toast.error('Erro ao gerar relatório');
+    } finally {
+      setIsGeneratingReport(false);
+    }
+  };
 
   return (
     <DashboardLayout title="Dashboard de Vendas">
@@ -168,7 +203,11 @@ export default function Dashboard() {
               Novo Lead
             </Button>
             
-            <Button variant="outline" className="w-full h-12 border-border hover:bg-secondary rounded-lg font-semibold">
+            <Button
+              onClick={() => setReportModalOpen(true)}
+              variant="outline"
+              className="w-full h-12 border-border hover:bg-secondary rounded-lg font-semibold"
+            >
               Relatório Diário
             </Button>
             
@@ -231,6 +270,14 @@ export default function Dashboard() {
         open={modalOpen}
         onOpenChange={setModalOpen}
         onSubmit={handleAddLead}
+      />
+
+      {/* Report Modal */}
+      <ReportModal
+        open={reportModalOpen}
+        onOpenChange={setReportModalOpen}
+        onExport={handleExportReport}
+        isLoading={isGeneratingReport}
       />
     </DashboardLayout>
   );
