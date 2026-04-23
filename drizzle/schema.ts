@@ -41,6 +41,7 @@ export const leads = mysqlTable("leads", {
   closureReason: varchar("closureReason", { length: 255 }), // Motivo da finalização
   closureDate: timestamp("closureDate"), // Data da finalização
   followUpDate: timestamp("followUpDate"), // Data agendada para follow-up
+  saleAmount: int("saleAmount"), // Valor da venda em centavos
   lastContact: timestamp("lastContact"),
   createdAt: timestamp("createdAt").defaultNow().notNull(),
   updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),

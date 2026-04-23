@@ -1,14 +1,16 @@
 import { useState, useMemo } from 'react';
+import { useLocation } from 'wouter';
 import { trpc } from '@/lib/trpc';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { Search, CheckCircle2, XCircle, Calendar, Loader2 } from 'lucide-react';
+import { Search, CheckCircle2, XCircle, Calendar, Loader2, ArrowLeft } from 'lucide-react';
 import { formatDistanceToNow } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 
 export default function History() {
+  const [location, setLocation] = useLocation();
   const [searchTerm, setSearchTerm] = useState('');
   const [activeTab, setActiveTab] = useState<'closed' | 'followup'>('closed');
 
@@ -37,6 +39,16 @@ export default function History() {
 
   return (
     <div className="space-y-6">
+      {/* Back Button */}
+      <Button
+        variant="ghost"
+        onClick={() => setLocation('/')}
+        className="flex items-center gap-2 text-muted-foreground hover:text-foreground"
+      >
+        <ArrowLeft className="w-4 h-4" />
+        Voltar ao Dashboard
+      </Button>
+
       {/* Header */}
       <div className="bg-gradient-to-r from-primary/10 to-primary/5 border border-primary/20 rounded-lg p-6">
         <h1 className="text-3xl font-bold text-foreground mb-2">Histórico de Atendimentos</h1>

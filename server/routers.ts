@@ -63,6 +63,18 @@ export const appRouter = router({
       .mutation(({ ctx, input }) => db.closeLead(input.id, ctx.user.id, input.status, input.reason, input.followUpDate)),
     getClosed: protectedProcedure.query(({ ctx }) => db.getClosedLeads(ctx.user.id)),
     getFollowUp: protectedProcedure.query(({ ctx }) => db.getFollowUpLeads(ctx.user.id)),
+    getMonthlySales: protectedProcedure
+      .input(z.object({
+        year: z.number().optional(),
+        month: z.number().optional(),
+      }))
+      .query(({ ctx, input }) => db.getMonthlySales(ctx.user.id, input.year, input.month)),
+    getMonthlySalesStats: protectedProcedure
+      .input(z.object({
+        year: z.number().optional(),
+        month: z.number().optional(),
+      }))
+      .query(({ ctx, input }) => db.getMonthlySalesStats(ctx.user.id, input.year, input.month)),
   }),
 
   sales: router({

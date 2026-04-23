@@ -11,7 +11,7 @@ interface AttendanceModalProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   leadName: string;
-  onClose: (data: { status: 'venda_feita' | 'venda_perdida'; reason: string; followUpDate?: Date }) => void;
+  onClose: (data: { status: 'venda_feita' | 'venda_perdida'; reason: string; followUpDate?: Date; saleAmount?: number }) => void;
   isLoading?: boolean;
 }
 
@@ -22,20 +22,23 @@ export default function AttendanceModal({
   onClose,
   isLoading = false,
 }: AttendanceModalProps) {
-  const [step, setStep] = useState<'outcome' | 'reason' | 'followup'>('outcome');
+  const [step, setStep] = useState<'outcome' | 'reason' | 'saleAmount' | 'followup'>('outcome');
   const [outcome, setOutcome] = useState<'venda_feita' | 'venda_perdida' | ''>('');
   const [reason, setReason] = useState('');
+  const [saleAmount, setSaleAmount] = useState('');
   const [followUpDate, setFollowUpDate] = useState('');
 
   const handleNext = () => {
     if (step === 'outcome' && outcome) {
       setStep('reason');
     } else if (step === 'reason' && reason) {
-      if (outcome === 'venda_perdida') {
-        setStep('followup');
+      if (outcome === 'venda_feita') {
+        setStep('saleAmount');
       } else {
-        handleSubmit();
+        setStep('followup');
       }
+    } else if (step === 'saleAmount' && saleAmount) {
+      handleSubmit();
     } else if (step === 'followup') {
       handleSubmit();
     }
@@ -46,6 +49,7 @@ export default function AttendanceModal({
       onClose({
         status: outcome as 'venda_feita' | 'venda_perdida',
         reason,
+        saleAmount: saleAmount ? Math.round(parseFloat(saleAmount) * 100) : undefined,
         followUpDate: followUpDate ? new Date(followUpDate) : undefined,
       });
       resetForm();
@@ -56,6 +60,7 @@ export default function AttendanceModal({
     setStep('outcome');
     setOutcome('');
     setReason('');
+    setSaleAmount('');
     setFollowUpDate('');
   };
 
@@ -130,7 +135,33 @@ export default function AttendanceModal({
             </div>
           )}
 
-          {/* Step 3: Follow-up (only for lost sales) */}
+          {/* Step 3: Sale Amount (only for completed sales) */}
+          {step === 'saleAmount' && (
+            <div className="space-y-4">
+              <div>
+                <Label className="text-base font-semibold mb-2 block">
+                  Qual foi o valor da venda?
+                </Label>
+                <p className="text-sm text-muted-foreground mb-3">
+                  Digite o valor em reais (ex: 2500.00)
+                </p>
+                <div className="flex items-center gap-2">
+                  <span className="text-lg font-semibold text-muted-foreground">R$</span>
+                  <Input
+                    type="number"
+                    step="0.01"
+                    min="0"
+                    placeholder="0.00"
+                    value={saleAmount}
+                    onChange={(e) => setSaleAmount(e.target.value)}
+                    className="text-lg font-semibold"
+                  />
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* Step 4: Follow-up (only for lost sales) */}
           {step === 'followup' && (
             <div className="space-y-4">
               <div>
@@ -170,7 +201,8 @@ export default function AttendanceModal({
                 variant="outline"
                 onClick={() => {
                   if (step === 'reason') setStep('outcome');
-                  if (step === 'followup') setStep('reason');
+                  if (step === 'saleAmount') setStep('reason');
+                  if (step === 'followup') setStep(outcome === 'venda_feita' ? 'saleAmount' : 'reason');
                 }}
                 disabled={isLoading}
               >

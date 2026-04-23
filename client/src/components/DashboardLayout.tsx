@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Menu, X, BarChart3, Users, TrendingUp, Settings, History } from 'lucide-react';
+import { Menu, X, BarChart3, Users, TrendingUp, Settings, History, Calendar } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 
 interface DashboardLayoutProps {
@@ -14,6 +14,7 @@ export default function DashboardLayout({ children, title }: DashboardLayoutProp
     { icon: BarChart3, label: 'Dashboard', href: '/' },
     { icon: Users, label: 'Leads', href: '/' },
     { icon: TrendingUp, label: 'Vendas', href: '/' },
+    { icon: Calendar, label: 'Vendas Mensais', href: '/monthly-sales' },
     { icon: History, label: 'Histórico', href: '/history' },
     { icon: Settings, label: 'Configurações', href: '/' },
   ];

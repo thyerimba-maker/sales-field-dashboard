@@ -1,4 +1,4 @@
-import { eq, and, desc, gte, lte } from "drizzle-orm";
+import { eq, and, desc, gte, lte, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/mysql2";
 import { InsertUser, users, leads, sales, contactHistory, dailyMetrics, InsertLead, InsertSale, InsertContactHistory } from "../drizzle/schema";
 import { ENV } from './_core/env';
@@ -259,4 +259,79 @@ export async function getFollowUpLeads(userId: number) {
       lte(leads.followUpDate, now)
     )
   ).orderBy(desc(leads.followUpDate));
+}
+
+export async function getMonthlySales(userId: number, year?: number, month?: number) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+
+  const now = new Date();
+  const targetYear = year || now.getFullYear();
+  const targetMonth = month !== undefined ? month : now.getMonth() + 1;
+
+  const startDate = new Date(targetYear, targetMonth - 1, 1);
+  const endDate = new Date(targetYear, targetMonth, 0, 23, 59, 59);
+
+  const result = await db.select({
+    id: leads.id,
+    name: leads.name,
+    phone: leads.phone,
+    product: leads.product,
+    saleAmount: leads.saleAmount,
+    closureDate: leads.closureDate,
+    status: leads.status,
+    closureReason: leads.closureReason,
+  }).from(leads).where(
+    and(
+      eq(leads.userId, userId),
+      eq(leads.status, 'venda_feita'),
+      gte(leads.closureDate, startDate),
+      lte(leads.closureDate, endDate)
+    )
+  ).orderBy(desc(leads.closureDate));
+
+  return result;
+}
+
+export async function getMonthlySalesStats(userId: number, year?: number, month?: number) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+
+  const now = new Date();
+  const targetYear = year || now.getFullYear();
+  const targetMonth = month !== undefined ? month : now.getMonth() + 1;
+
+  const startDate = new Date(targetYear, targetMonth - 1, 1);
+  const endDate = new Date(targetYear, targetMonth, 0, 23, 59, 59);
+
+  const completedSales = await db.select({
+    count: sql<number>`COUNT(*)`,
+    total: sql<number>`COALESCE(SUM(${leads.saleAmount}), 0)`,
+  }).from(leads).where(
+    and(
+      eq(leads.userId, userId),
+      eq(leads.status, 'venda_feita'),
+      gte(leads.closureDate, startDate),
+      lte(leads.closureDate, endDate)
+    )
+  );
+
+  const lostSales = await db.select({
+    count: sql<number>`COUNT(*)`,
+  }).from(leads).where(
+    and(
+      eq(leads.userId, userId),
+      eq(leads.status, 'venda_perdida'),
+      gte(leads.closureDate, startDate),
+      lte(leads.closureDate, endDate)
+    )
+  );
+
+  return {
+    completedCount: completedSales[0]?.count || 0,
+    totalAmount: completedSales[0]?.total || 0,
+    lostCount: lostSales[0]?.count || 0,
+    year: targetYear,
+    month: targetMonth,
+  };
 }
