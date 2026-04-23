@@ -15,6 +15,13 @@
       "when": 1776947830855,
       "tag": "0001_far_chameleon",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "5",
+      "when": 1776948972808,
+      "tag": "0002_naive_freak",
+      "breakpoints": true
     }
   ]
 }

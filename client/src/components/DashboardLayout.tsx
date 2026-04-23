@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Menu, X, BarChart3, Users, TrendingUp, Settings } from 'lucide-react';
+import { Menu, X, BarChart3, Users, TrendingUp, Settings, History } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 
 interface DashboardLayoutProps {
@@ -11,10 +11,11 @@ export default function DashboardLayout({ children, title }: DashboardLayoutProp
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
   const navItems = [
-    { icon: BarChart3, label: 'Dashboard', href: '#' },
-    { icon: Users, label: 'Leads', href: '#' },
-    { icon: TrendingUp, label: 'Vendas', href: '#' },
-    { icon: Settings, label: 'Configurações', href: '#' },
+    { icon: BarChart3, label: 'Dashboard', href: '/' },
+    { icon: Users, label: 'Leads', href: '/' },
+    { icon: TrendingUp, label: 'Vendas', href: '/' },
+    { icon: History, label: 'Histórico', href: '/history' },
+    { icon: Settings, label: 'Configurações', href: '/' },
   ];
 
   return (

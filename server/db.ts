@@ -221,3 +221,43 @@ export async function getUserMetricsRange(userId: number, startDate: string, end
     )
   ).orderBy(desc(dailyMetrics.date));
 }
+
+// LEAD CLOSURE QUERIES
+export async function closeLead(leadId: number, userId: number, status: 'venda_feita' | 'venda_perdida', reason: string, followUpDate?: Date) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+
+  return db.update(leads).set({
+    status,
+    closureReason: reason,
+    closureDate: new Date(),
+    followUpDate: followUpDate || null,
+    updatedAt: new Date(),
+  }).where(and(eq(leads.id, leadId), eq(leads.userId, userId)));
+}
+
+export async function getClosedLeads(userId: number) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+
+  return db.select().from(leads).where(
+    and(
+      eq(leads.userId, userId),
+      desc(leads.status)
+    )
+  ).orderBy(desc(leads.closureDate));
+}
+
+export async function getFollowUpLeads(userId: number) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+
+  const now = new Date();
+  return db.select().from(leads).where(
+    and(
+      eq(leads.userId, userId),
+      desc(leads.followUpDate),
+      lte(leads.followUpDate, now)
+    )
+  ).orderBy(desc(leads.followUpDate));
+}

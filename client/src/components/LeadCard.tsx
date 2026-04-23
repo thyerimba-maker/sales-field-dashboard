@@ -5,11 +5,12 @@ interface LeadCardProps {
   id: string;
   name: string;
   phone: string;
-  status: 'leads' | 'atendimento' | 'aguardando' | 'confirmado' | 'em_rota' | 'concluido';
+  status: 'leads' | 'atendimento' | 'aguardando' | 'confirmado' | 'em_rota' | 'concluido' | 'venda_feita' | 'venda_perdida';
   product: string;
   lastContact?: string;
   onWhatsApp?: () => void;
   onCall?: () => void;
+  onClose?: () => void;
 }
 
 const statusConfig = {
@@ -19,6 +20,8 @@ const statusConfig = {
   confirmado: { label: 'Confirmado', color: 'bg-primary', icon: CheckCircle2 },
   em_rota: { label: 'Em Rota', color: 'bg-purple-500', icon: AlertCircle },
   concluido: { label: 'Concluído', color: 'bg-green-600', icon: CheckCircle2 },
+  venda_feita: { label: 'Venda Feita', color: 'bg-green-500', icon: CheckCircle2 },
+  venda_perdida: { label: 'Venda Perdida', color: 'bg-red-500', icon: AlertCircle },
 };
 
 export default function LeadCard({
@@ -30,6 +33,7 @@ export default function LeadCard({
   lastContact,
   onWhatsApp,
   onCall,
+  onClose,
 }: LeadCardProps) {
   const config = statusConfig[status];
   const StatusIcon = config.icon;
@@ -79,6 +83,15 @@ export default function LeadCard({
           <Phone className="w-4 h-4" />
           Ligar
         </Button>
+        {status !== 'venda_feita' && status !== 'venda_perdida' && onClose && (
+          <Button
+            onClick={onClose}
+            variant="outline"
+            className="h-10 px-4 border-border hover:bg-secondary rounded-lg font-semibold"
+          >
+            Finalizar
+          </Button>
+        )}
       </div>
     </div>
   );

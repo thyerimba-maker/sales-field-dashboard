@@ -42,7 +42,7 @@ export const appRouter = router({
         phone: z.string().optional(),
         email: z.string().email().optional(),
         product: z.string().optional(),
-        status: z.enum(["leads", "atendimento", "aguardando", "confirmado", "em_rota", "concluido"]).optional(),
+        status: z.enum(["leads", "atendimento", "aguardando", "confirmado", "em_rota", "concluido", "venda_feita", "venda_perdida"]).optional(),
         notes: z.string().optional(),
         lastContact: z.date().optional(),
       }))
@@ -53,6 +53,16 @@ export const appRouter = router({
     delete: protectedProcedure
       .input(z.object({ id: z.number() }))
       .mutation(({ ctx, input }) => db.deleteLead(input.id, ctx.user.id)),
+    close: protectedProcedure
+      .input(z.object({
+        id: z.number(),
+        status: z.enum(["venda_feita", "venda_perdida"]),
+        reason: z.string().min(1),
+        followUpDate: z.date().optional(),
+      }))
+      .mutation(({ ctx, input }) => db.closeLead(input.id, ctx.user.id, input.status, input.reason, input.followUpDate)),
+    getClosed: protectedProcedure.query(({ ctx }) => db.getClosedLeads(ctx.user.id)),
+    getFollowUp: protectedProcedure.query(({ ctx }) => db.getFollowUpLeads(ctx.user.id)),
   }),
 
   sales: router({

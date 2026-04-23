@@ -10,6 +10,7 @@ import LeadCard from '@/components/LeadCard';
 import NewLeadModal, { LeadFormData } from '@/components/NewLeadModal';
 import FilterBar from '@/components/FilterBar';
 import ReportModal, { ReportConfig } from '@/components/ReportModal';
+import AttendanceModal from '@/components/AttendanceModal';
 import { generateSalesReport } from '@/lib/pdfGenerator';
 
 export default function Dashboard() {
@@ -18,6 +19,8 @@ export default function Dashboard() {
   const [isGeneratingReport, setIsGeneratingReport] = useState(false);
   const [searchValue, setSearchValue] = useState('');
   const [selectedStatus, setSelectedStatus] = useState('');
+  const [attendanceModalOpen, setAttendanceModalOpen] = useState(false);
+  const [selectedLeadForAttendance, setSelectedLeadForAttendance] = useState<any>(null);
 
   // Fetch leads from API
   const { data: leadsData, isLoading: leadsLoading } = trpc.leads.list.useQuery();
@@ -27,6 +30,8 @@ export default function Dashboard() {
   const createLeadMutation = trpc.leads.create.useMutation();
   const updateLeadMutation = trpc.leads.update.useMutation();
   const createSaleMutation = trpc.sales.create.useMutation();
+  const closeLeadMutation = trpc.leads.close.useMutation();
+  const utils = trpc.useUtils();
 
   const leads = leadsData || [];
   const sales = salesData || [];
@@ -253,6 +258,10 @@ export default function Dashboard() {
                   lastContact={new Date(lead.lastContact || new Date()).toLocaleDateString('pt-BR')}
                   onWhatsApp={() => handleWhatsApp(lead.phone)}
                   onCall={() => handleCall(lead.phone)}
+                  onClose={() => {
+                    setSelectedLeadForAttendance(lead);
+                    setAttendanceModalOpen(true);
+                  }}
                 />
               ))
             ) : (
@@ -271,6 +280,36 @@ export default function Dashboard() {
         onOpenChange={setModalOpen}
         onSubmit={handleAddLead}
       />
+
+      {/* Attendance Modal */}
+      {selectedLeadForAttendance && (
+        <AttendanceModal
+          open={attendanceModalOpen}
+          onOpenChange={setAttendanceModalOpen}
+          leadName={selectedLeadForAttendance.name}
+          onClose={async (data) => {
+            try {
+              await closeLeadMutation.mutateAsync({
+                id: selectedLeadForAttendance.id,
+                status: data.status,
+                reason: data.reason,
+                followUpDate: data.followUpDate,
+              });
+              await utils.leads.list.invalidate();
+              setAttendanceModalOpen(false);
+              setSelectedLeadForAttendance(null);
+              toast.success(
+                data.status === 'venda_feita'
+                  ? 'Venda registrada com sucesso!'
+                  : 'Lead marcado como venda perdida. Follow-up agendado!'
+              );
+            } catch (error) {
+              toast.error('Erro ao finalizar atendimento');
+            }
+          }}
+          isLoading={closeLeadMutation.isPending}
+        />
+      )}
 
       {/* Report Modal */}
       <ReportModal

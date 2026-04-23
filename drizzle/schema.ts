@@ -35,9 +35,12 @@ export const leads = mysqlTable("leads", {
   phone: varchar("phone", { length: 20 }).notNull(),
   email: varchar("email", { length: 320 }),
   product: varchar("product", { length: 255 }).notNull(),
-  status: mysqlEnum("status", ["leads", "atendimento", "aguardando", "confirmado", "em_rota", "concluido"]).default("leads").notNull(),
+  status: mysqlEnum("status", ["leads", "atendimento", "aguardando", "confirmado", "em_rota", "concluido", "venda_feita", "venda_perdida"]).default("leads").notNull(),
   source: varchar("source", { length: 100 }).default("direto"),
   notes: text("notes"),
+  closureReason: varchar("closureReason", { length: 255 }), // Motivo da finalização
+  closureDate: timestamp("closureDate"), // Data da finalização
+  followUpDate: timestamp("followUpDate"), // Data agendada para follow-up
   lastContact: timestamp("lastContact"),
   createdAt: timestamp("createdAt").defaultNow().notNull(),
   updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
